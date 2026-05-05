@@ -4,33 +4,42 @@ const jwt = require('jsonwebtoken');
 
 exports.register = async (req, res) => {
   try {
-    const { name, rollNumber, email, password } = req.body;
+    const name = (req.body.name || '').trim();
+    const rollNumber = (req.body.rollNumber || req.body.roll_number || '').trim();
+    const email = (req.body.email || '').trim().toLowerCase();
+    const password = req.body.password || '';
 
-    // Check existing email
-    const emailCheck = await db.query('SELECT * FROM users WHERE email = $1', [email]);
-    if (emailCheck.rows.length > 0) {
-      return res.status(400).json({ message: "Email already exists" });
-    }
-
-    // Check existing roll number
-    const rollCheck = await db.query('SELECT * FROM users WHERE roll_number = $1', [rollNumber]);
-    if (rollCheck.rows.length > 0) {
-      return res.status(400).json({ message: "Roll Number already exists" });
+    if (!name || !rollNumber || !email || !password) {
+      return res.status(400).json({ message: "All registration fields are required" });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
     const result = await db.query(
-      'INSERT INTO users (name, roll_number, email, password, role) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email, roll_number, role',
+      `INSERT INTO users (name, roll_number, email, password, role)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT DO NOTHING
+       RETURNING id, name, email, roll_number, role`,
       [name, rollNumber, email, hashedPassword, 'Student']
     );
+
+    if (result.rows.length === 0) {
+      const emailCheck = await db.query('SELECT 1 FROM users WHERE email = $1', [email]);
+      if (emailCheck.rows.length > 0) {
+        return res.status(400).json({ message: "Email already exists" });
+      }
+
+      const rollCheck = await db.query('SELECT 1 FROM users WHERE roll_number = $1', [rollNumber]);
+      if (rollCheck.rows.length > 0) {
+        return res.status(400).json({ message: "Roll Number already exists" });
+      }
+
+      return res.status(409).json({ message: "Unable to create account" });
+    }
 
     res.status(201).json({ message: "User Registered", user: result.rows[0] });
   } catch (error) {
     console.error(error);
-    if (error.code === '23505') {
-      return res.status(400).json({ message: "An account with this data already exists." });
-    }
-    res.status(500).json({ message: "Server error" });
+    res.status(500).json({ message: error.message || "Server error" });
   }
 };
 

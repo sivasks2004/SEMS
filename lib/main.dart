@@ -26,7 +26,6 @@ class MyApp extends StatelessWidget {
           seedColor: const Color(0xFF0F172A), // Slate 900
           primary: const Color(0xFF0F172A),
           secondary: const Color(0xFF3B82F6), // Blue 500
-          background: const Color(0xFFF8FAFC), // Slate 50
           surface: Colors.white,
         ),
         useMaterial3: true,
